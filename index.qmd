@@ -1,0 +1,567 @@
+---
+title: "Las ASADAS de Costa Rica: distribución territorial, operación y completitud del padrón de ARESEP"
+subtitle: "Proyecto final · PF-0953 Programación en R · II ciclo lectivo 2026 · Programa de Posgrado en Geografía, Universidad de Costa Rica"
+author: "Estibadiz Marin Morales"
+date: 2026-12-03
+date-format: long
+lang: es
+number-sections: true
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    embed-resources: true
+    code-fold: true
+    fig-width: 8
+    include-in-header:
+      text: |
+        <style>
+          #title-block-header, #title-block-header p { text-align: center !important; hyphens: none !important; -webkit-hyphens: none !important; text-indent: 0 !important; }
+          #title-block-header .quarto-title-meta { display: flex !important; justify-content: center !important; gap: 4em; text-align: center !important; }
+          main h2 { text-align: center; }
+          #quarto-document-content p, #quarto-document-content li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+          #quarto-document-content section.level2 > p, #quarto-document-content section.level3 > p { text-indent: 1.27em; }
+          #quarto-document-content #resumen > p { text-indent: 0; }
+          #quarto-document-content #referencias > p { text-align: left; text-indent: -1.27em; padding-left: 1.27em; hyphens: manual; -webkit-hyphens: manual; }
+          figcaption, .quarto-float-caption { text-align: justify; }
+        </style>
+execute:
+  warning: false
+  message: false
+---
+
+## Resumen {.unnumbered #resumen}
+
+Desde 2020, la Constitución Política reconoce el acceso al agua potable como un derecho humano, básico e irrenunciable. En buena parte del territorio rural, ese derecho se hace efectivo por medio de las Asociaciones Administradoras de Sistemas de Acueductos y Alcantarillados Comunales (ASADAS), que administran por delegación del Instituto Costarricense de Acueductos y Alcantarillados (AyA) los sistemas de agua de sus comunidades. Este artículo examina el padrón de 1 305 ASADAS publicado por la Autoridad Reguladora de los Servicios Públicos (ARESEP), junto con los límites cantonales del Instituto Geográfico Nacional y la población de 2022 estimada por el Instituto Nacional de Estadística y Censos. Con R, el padrón se depuró, se convirtió en una capa geoespacial y se vinculó con cada cantón mediante una unión espacial; con esa base se calcularon tasas y proporciones, y se desarrolló una aplicación web que permite consultarlas por provincia y por tipo de sistema. La gestión comunitaria del agua tiene mayor peso en el territorio rural: Guanacaste registra 7.1 ASADAS por cada 10 000 habitantes, casi el triple del promedio nacional (2.6), y Nandayure alcanza 25.3. El bombeo predomina en las tierras bajas: lo utiliza el 41 % de las ASADAS de Limón, frente al 14 % en el país. El registro presenta vacíos relevantes, en particular en Guanacaste, donde el 37 % de las asociaciones carece del dato de tipo de sistema.
+
+## Introducción
+
+La reforma del artículo 50 de la Constitución Política, aprobada mediante la Ley N.° 9849, reconoce a toda persona «el derecho humano, básico e irrenunciable de acceso al agua potable» y otorga prioridad al abastecimiento para el consumo de las personas y las poblaciones (Asamblea Legislativa de la República de Costa Rica, 2020). La prestación de ese servicio corresponde al AyA, a la Empresa de Servicios Públicos de Heredia (ESPH), a algunas municipalidades y a las ASADAS, asociaciones de vecinos que, por delegación del AyA y bajo la regulación tarifaria de ARESEP, administran sistemas completos de abastecimiento, desde la captación hasta la distribución (Poder Ejecutivo de Costa Rica, 2020). Según la Dirección de Agua (s. f.), son más de 2 000, lo que las convierte en el operador más numeroso del país.
+
+El desempeño de estas organizaciones es desigual. Madrigal et al. (2011) señalan que más de un millar de ellas abastecen al 60 % de la población rural, y que las que tienen reglas claras de cobro y mantenimiento, rinden cuentas a sus usuarios y cuentan con juntas directivas capacitadas obtienen mejores resultados financieros y de infraestructura. Con datos de 41 comunidades rurales, Madrigal-Ballestero et al. (2013) asocian factores similares con la satisfacción de los usuarios respecto de la calidad del agua. Garantizar el derecho de acceso exige, por tanto, conocer dónde se ubican las ASADAS, en qué condiciones operan y qué información consta sobre ellas en los registros públicos.
+
+Mi interés en el tema surge del ejercicio profesional: como abogada y empresaria en el área de acueductos, acompaño a ASADAS en trámites ante el AyA, una labor que permite conocer a fondo cada caso, pero no determinar si lo que ocurre en un acueducto se repite en los demás. Este artículo, versión final del trabajo de las tareas 2 y 3, responde cuatro preguntas, que también estructuran la aplicación web:
+
+1. **Distribución territorial.** ¿En qué provincias se concentran las ASADAS y cuántas hay por cada 10 000 habitantes?
+2. **Operación.** ¿Qué proporción de las ASADAS opera por bombeo y cómo varía entre provincias?
+3. **Completitud.** ¿Qué información le falta al padrón y dónde se concentran los vacíos?
+4. **Pregunta espacial.** Según sus coordenadas, ¿en qué cantones tienen mayor peso las ASADAS en relación con su población y dónde se ubican las que dependen del bombeo?
+
+## Datos y métodos
+
+### Fuentes y conjuntos de datos
+
+La fuente principal es el conjunto de datos abiertos *Acueducto comunales (ASADAS)* de ARESEP (2019), con la ubicación, los datos de contacto y el tipo de sistema de cada asociación, levantados por la Subgerencia de Sistemas Delegados del AyA con información al 14 de octubre de 2019 y publicados bajo licencia CC BY-SA 4.0. Se utilizó la exportación en CSV del portal, descargada el 3 de setiembre de 2026 y conservada sin modificaciones en el repositorio. El padrón no incluye geometría, pero sí las coordenadas de cada asociación en la proyección oficial del país, CRTM05.
+
+Los límites cantonales y provinciales provienen del Instituto Geográfico Nacional (IGN, s. f.), a escala 1:5 000, y la población de cada cantón en 2022, de la estimación del Instituto Nacional de Estadística y Censos (INEC, 2023); ambos se obtienen del repositorio del curso (Vargas Del Valle, 2026). El análisis se realizó en R (R Core Team, 2026), con el tidyverse (Wickham et al., 2019) y sf (Pebesma, 2018). La @tbl-conjuntos describe los cuatro conjuntos de datos.
+
+```{r}
+#| label: lectura
+library(tidyverse)
+library(sf)
+
+# Cifras del texto con espacio como separador de miles
+cifra <- function(valor, decimales = 0) {
+  scales::number(valor, accuracy = 10^-decimales, big.mark = " ")
+}
+
+# Números del uno al diez en letras, como se escriben en el texto
+en_letras <- function(numero) {
+  palabras <- c("uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez")
+  if (numero >= 1 && numero <= 10) palabras[numero] else cifra(numero)
+}
+
+url_curso <- "https://raw.githubusercontent.com/pf0953-programacionr/2026-ii/main/datos/"
+
+asadas_crudo <- read_csv("aplicacion/datos/asadas_aresep.csv", show_col_types = FALSE)
+cantones_inec <- read_csv(paste0(url_curso, "cantones.csv"), show_col_types = FALSE)
+cantones <- st_read(paste0(url_curso, "cantones.gpkg"), quiet = TRUE)
+provincias <- st_read(paste0(url_curso, "provincias.gpkg"), quiet = TRUE)
+```
+
+```{r}
+#| label: tbl-conjuntos
+#| tbl-cap: "Conjuntos de datos del proyecto. Fuente: elaboración propia con datos de ARESEP (2019), IGN (s. f.) e INEC (2023)."
+# Nombre y código EPSG del sistema de referencia de una capa
+nombre_src <- function(capa) {
+  paste0(st_crs(capa)$Name, " (EPSG:", st_crs(capa)$epsg, ")")
+}
+
+tibble(
+  conjunto = c("Padrón de ASADAS", "Cantones", "Provincias", "Población por cantón"),
+  variables = c(
+    "Nombre, tipo de sistema, cantón y distrito declarados, teléfono, correo electrónico y coordenadas",
+    "Nombre del cantón y de su provincia",
+    "Nombre de la provincia",
+    "Provincia, cantón, población estimada en 2022 y área"
+  ),
+  registros = c(nrow(asadas_crudo), nrow(cantones), nrow(provincias), nrow(cantones_inec)),
+  geometria = c("Punto, a partir de las coordenadas", "Multipolígono", "Multipolígono", "Sin geometría"),
+  src = c("CR05 / CRTM05 (EPSG:5367)", nombre_src(cantones), nombre_src(provincias), "No aplica"),
+  # Espacio no separable en «s. f.» para que no se divida en dos líneas
+  fuente = c("ARESEP (2019)", "IGN (s. f.)", "IGN (s. f.)", "INEC (2023)")
+) |>
+  knitr::kable(
+    format.args = list(big.mark = " "),
+    col.names = c(
+      "Conjunto de datos", "Variables utilizadas", "Registros", "Geometría",
+      "Sistema de referencia", "Fuente"
+    )
+  )
+```
+
+### Preparación de los datos
+
+La preparación atendió cuatro aspectos:
+
+1. **Formato.** Se renombraron las columnas, se eliminó el código administrativo que antecede al nombre de cada asociación y los textos en mayúsculas se pasaron a mayúscula inicial. El tipo de sistema se convirtió en un factor con un orden fijo, y tres variables lógicas indican si cada registro tiene tipo de sistema, teléfono y un correo válido.
+2. **Nombres.** Dos cantones aparecen en el IGN y en el padrón con una grafía distinta a la del INEC (León Cortés Castro y Vázquez de Coronado). Se corrigieron para unir la población por el nombre del cantón, y los 84 cantones quedaron con su dato.
+3. **Sistemas de referencia.** Las coordenadas del padrón están en CR05 / CRTM05 y las capas del IGN, en CR-SIRGAS / CRTM05. Los puntos se transformaron al sistema de los cantones, como exigen las operaciones espaciales.
+4. **Ubicación.** Una unión espacial asignó a cada ASADA la provincia y el cantón del polígono que contiene sus coordenadas, de modo que los resultados responden a su ubicación y no al cantón declarado en el padrón. Una asociación ubicada exactamente sobre el límite entre Osa y Pérez Zeledón quedó unida a ambos polígonos; se conservó un solo registro.
+
+Por último, las ASADAS se contaron por cantón y se calculó la tasa por cada 10 000 habitantes, que permite comparar territorios de tamaño distinto; los cantones sin ASADAS se conservan con valor cero. Los mapas se elaboran en CRTM05 y excluyen la isla del Coco, que reduciría el resto del país a una pequeña parte de la figura.
+
+```{r}
+#| label: preparacion
+# 1. Formato del padrón
+asadas <- asadas_crudo |>
+  select(
+    id = `Id Asada`,
+    operador = Operador,
+    tipo_sistema = `Tipo de Sistema`,
+    canton_declarado = Cantón,
+    distrito = Distrito,
+    telefono = Teléfono,
+    correo = Correo,
+    x = X,
+    y = Y
+  ) |>
+  mutate(
+    nombre = str_squish(str_remove(operador, "^\\d{5}-\\d{4}_")),
+    tipo_sistema = factor(
+      str_to_sentence(tipo_sistema),
+      levels = c("Gravedad", "Bombeo", "Mixto", "Sin información")
+    ),
+    # 2. Grafía del INEC para los dos cantones que no coinciden
+    canton_declarado = case_when(
+      canton_declarado == "LEÓN CORTÉS CASTRO" ~ "LEÓN CORTÉS",
+      canton_declarado == "VÁZQUEZ DE CORONADO" ~ "VÁSQUEZ DE CORONADO",
+      .default = canton_declarado
+    ),
+    canton_declarado = str_replace_all(str_to_title(canton_declarado), " De ", " de "),
+    distrito = str_replace_all(str_to_title(distrito), " De ", " de "),
+    tiene_tipo = tipo_sistema != "Sin información",
+    tiene_telefono = telefono != "SIN INFORMACIÓN",
+    tiene_correo = str_detect(correo, "@")
+  )
+
+cantones <- cantones |>
+  mutate(
+    canton = case_when(
+      canton == "León Cortés Castro" ~ "León Cortés",
+      canton == "Vázquez de Coronado" ~ "Vásquez de Coronado",
+      .default = canton
+    )
+  ) |>
+  left_join(select(cantones_inec, provincia, canton, poblacion), by = c("provincia", "canton"))
+
+# 3 y 4. Capa de puntos, cambio de sistema de referencia y unión espacial
+asadas_sf <- asadas |>
+  st_as_sf(coords = c("x", "y"), crs = 5367, remove = FALSE) |>
+  st_transform(st_crs(cantones)) |>
+  st_join(select(cantones, provincia, canton)) |>
+  distinct(id, .keep_all = TRUE)
+
+# ASADAS por cantón y tasa por cada 10 000 habitantes
+asadas_por_canton <- asadas_sf |>
+  st_drop_geometry() |>
+  group_by(provincia, canton) |>
+  summarize(
+    asadas = n(),
+    bombeo = sum(tipo_sistema == "Bombeo"),
+    .groups = "drop"
+  )
+
+cantones_asadas <- cantones |>
+  left_join(asadas_por_canton, by = c("provincia", "canton")) |>
+  mutate(
+    asadas = replace_na(asadas, 0),
+    bombeo = replace_na(bombeo, 0),
+    tasa = asadas / poblacion * 10000,
+    pct_bombeo = 100 * bombeo / asadas
+  )
+
+# Colores de los tipos de sistema (los mismos de la aplicación) y extensión
+# de los mapas sin la isla del Coco
+colores_tipo <- c(
+  "Gravedad" = "#2a78d6",
+  "Bombeo" = "#eb6834",
+  "Mixto" = "#1baf7a",
+  "Sin información" = "#5a5955"
+)
+
+extension_continental <- coord_sf(
+  xlim = c(280000, 665000),
+  ylim = c(885000, 1245000),
+  expand = FALSE
+)
+```
+
+### La aplicación
+
+La aplicación está publicada en <https://estimarin19.shinyapps.io/proyecto-final/> y su código se encuentra en la carpeta `aplicacion` del repositorio. Se desarrolló con shiny (Chang et al., s. f.) y bslib (Sievert, Cheng y Aden-Buie, s. f.), con los controles en una barra lateral y los resultados en el área principal (@fig-aplicacion).
+
+![Vista inicial de la aplicación, con todas las provincias y los cuatro tipos de sistema seleccionados. Fuente: elaboración propia con datos de ARESEP (2019), IGN (s. f.) e INEC (2023).](imagenes/aplicacion.png){#fig-aplicacion fig-alt="Aplicación web con una barra lateral que contiene una lista de provincias y casillas de tipos de sistema; a la derecha, tres cajas de valor, un mapa de Costa Rica con puntos de colores y cantones coloreados, y un gráfico de barras de los cantones con más ASADAS."}
+
+**Controles y expresión reactiva.** Una lista desplegable permite elegir una provincia o el país completo, y un grupo de casillas, los tipos de sistema, todos marcados al inicio. Una sola expresión reactiva, `asadas_filtradas()`, aplica ambos filtros y alimenta todas las salidas, de modo que estas muestran siempre la misma selección. Los datos se leen y se preparan una sola vez, al iniciar la aplicación y fuera del servidor, por lo que cada consulta no obliga a repetir la unión espacial.
+
+**Salidas.** Tres cajas de valor muestran la cantidad de ASADAS, su tasa por cada 10 000 habitantes y el porcentaje que opera por bombeo. Un mapa de leaflet (Cheng et al., s. f.) combina los puntos, con colores según el tipo de sistema, y las coropletas de la tasa de cada cantón, recalculada para la selección; el mapa se ajusta a la extensión de las ASADAS seleccionadas. Un gráfico de plotly (Sievert, 2020) presenta los diez cantones con más ASADAS, desglosadas por tipo de sistema, y una tabla de DT (Xie et al., s. f.) lista las asociaciones con sus datos de contacto. Si los filtros no dejan ninguna ASADA, cada salida muestra un mensaje en lugar de un error.
+
+**Decisiones de diseño.** La provincia es una unidad territorial de reconocimiento inmediato y sus siete opciones caben en una lista breve; el cantón no se filtra, porque el mapa y el gráfico ya lo muestran. Los tipos de sistema se ofrecen en casillas porque las preguntas exigen combinarlos, por ejemplo, para consultar solo las ASADAS que bombean. El mapa responde la pregunta espacial, el gráfico permite comparar cantones con mayor precisión y la tabla facilita la consulta de una asociación concreta. Las coropletas representan una tasa y no un conteo, para que ningún cantón destaque solo por su tamaño, y sus clases son fijas, para que cada color conserve su significado con cualquier filtro.
+
+## Resultados
+
+```{r}
+#| label: cifras-generales
+#| include: false
+n_asadas <- nrow(asadas_sf)
+tasa_pais <- n_asadas / sum(cantones_inec$poblacion) * 10000
+cantones_con_asadas <- sum(cantones_asadas$asadas > 0)
+```
+
+### Distribución territorial
+
+Las `r cifra(n_asadas)` ASADAS del padrón se distribuyen en las siete provincias y en `r cantones_con_asadas` de los 84 cantones. La @tbl-provincias presenta, para cada provincia, las mismas cifras que muestran las cajas de valor de la aplicación.
+
+```{r}
+#| label: tbl-provincias
+#| tbl-cap: "ASADAS por provincia, tasa por cada 10 000 habitantes y porcentaje que opera por bombeo, en orden según la tasa. Fuente: elaboración propia con datos de ARESEP (2019), IGN (s. f.) e INEC (2023)."
+resumen_provincias <- cantones_asadas |>
+  st_drop_geometry() |>
+  group_by(provincia) |>
+  summarize(
+    cantones = sum(asadas > 0),
+    asadas = sum(asadas),
+    poblacion = sum(poblacion),
+    bombeo = sum(bombeo),
+    .groups = "drop"
+  ) |>
+  arrange(desc(asadas / poblacion))
+
+resumen_provincias |>
+  bind_rows(
+    summarize(
+      resumen_provincias,
+      provincia = "Costa Rica",
+      across(c(cantones, asadas, poblacion, bombeo), sum)
+    )
+  ) |>
+  mutate(
+    tasa = asadas / poblacion * 10000,
+    pct_bombeo = 100 * bombeo / asadas
+  ) |>
+  select(provincia, cantones, asadas, poblacion, tasa, pct_bombeo) |>
+  knitr::kable(
+    digits = c(0, 0, 0, 0, 1, 0),
+    format.args = list(big.mark = " "),
+    col.names = c(
+      "Provincia", "Cantones con ASADAS", "ASADAS", "Población 2022 (hab.)",
+      "ASADAS por 10 000 hab.", "Operan por bombeo (%)"
+    )
+  )
+```
+
+```{r}
+#| label: cifras-provincias
+#| include: false
+dato_provincia <- function(nombre_provincia, variable) {
+  fila <- filter(resumen_provincias, provincia == nombre_provincia)
+  switch(
+    variable,
+    asadas = fila$asadas,
+    poblacion = fila$poblacion,
+    tasa = fila$asadas / fila$poblacion * 10000
+  )
+}
+```
+
+En números absolutos, Guanacaste encabeza el padrón con `r dato_provincia("Guanacaste", "asadas")` ASADAS, seguida de Alajuela (`r dato_provincia("Alajuela", "asadas")`) y San José (`r dato_provincia("San José", "asadas")`). En relación con la población, la diferencia se amplía: Guanacaste registra `r cifra(dato_provincia("Guanacaste", "tasa"), 1)` ASADAS por cada 10 000 habitantes, casi el triple del promedio nacional (`r cifra(tasa_pais, 1)`), y le sigue Puntarenas, con `r cifra(dato_provincia("Puntarenas", "tasa"), 1)`. San José cuenta con casi tantas asociaciones como Alajuela, pero su tasa es de `r cifra(dato_provincia("San José", "tasa"), 1)`, porque su población se concentra en cantones urbanos abastecidos por el AyA. Heredia, con `r dato_provincia("Heredia", "asadas")` ASADAS para `r cifra(dato_provincia("Heredia", "poblacion"))` habitantes, constituye el extremo, en parte por inconsistencias del registro que se analizan más adelante.
+
+### Operación: gravedad, bombeo y sistemas mixtos
+
+El tipo de sistema indica cómo llega el agua a la red: por gravedad, desde una fuente ubicada a mayor altura que la comunidad; por bombeo, o mediante una combinación de ambos. La diferencia tiene consecuencias económicas, porque el bombeo implica un gasto eléctrico permanente y equipos que mantener. La @fig-tipo muestra la composición de cada provincia.
+
+```{r}
+#| label: fig-tipo
+#| fig-cap: "Composición de las ASADAS de cada provincia según el tipo de sistema, en porcentaje del total provincial, en orden según el porcentaje de bombeo. Fuente: elaboración propia con datos de ARESEP (2019) e IGN (s. f.)."
+#| fig-alt: "Gráfico de barras apiladas al 100 % por provincia, con los porcentajes de gravedad, bombeo, mixto y sin información. Limón tiene el mayor porcentaje de bombeo y Guanacaste el mayor porcentaje sin información."
+#| fig-height: 4.6
+composicion <- asadas_sf |>
+  st_drop_geometry() |>
+  count(provincia, tipo_sistema, name = "asadas") |>
+  group_by(provincia) |>
+  mutate(porcentaje = 100 * asadas / sum(asadas)) |>
+  ungroup()
+
+orden_bombeo <- composicion |>
+  filter(tipo_sistema == "Bombeo") |>
+  arrange(porcentaje) |>
+  pull(provincia)
+
+composicion |>
+  mutate(provincia = factor(provincia, levels = orden_bombeo)) |>
+  ggplot(aes(x = porcentaje, y = provincia, fill = tipo_sistema)) +
+  geom_col(position = position_stack(reverse = TRUE), width = 0.75) +
+  geom_text(
+    aes(label = if_else(porcentaje >= 6, cifra(porcentaje), "")),
+    position = position_stack(vjust = 0.5, reverse = TRUE),
+    color = "white",
+    size = 3.3
+  ) +
+  scale_fill_manual(values = colores_tipo) +
+  scale_x_continuous(labels = scales::label_number(suffix = " %")) +
+  labs(
+    title = "Tipo de sistema de las ASADAS por provincia",
+    x = "Porcentaje de las ASADAS de la provincia",
+    y = NULL,
+    fill = "Tipo de sistema",
+    caption = "Fuente: ARESEP (2019)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+#| label: cifras-operacion
+#| include: false
+pct_tipo <- function(tipo, nombre_provincia = NULL) {
+  datos <- st_drop_geometry(asadas_sf)
+  if (!is.null(nombre_provincia)) {
+    datos <- filter(datos, provincia == nombre_provincia)
+  }
+  100 * mean(datos$tipo_sistema == tipo)
+}
+
+pct_energia <- function(nombre_provincia) {
+  con_tipo <- asadas_sf |>
+    st_drop_geometry() |>
+    filter(provincia == nombre_provincia, tiene_tipo)
+  100 * mean(con_tipo$tipo_sistema %in% c("Bombeo", "Mixto"))
+}
+```
+
+En el país, el `r cifra(pct_tipo("Gravedad"))` % de las ASADAS opera por gravedad, el `r cifra(pct_tipo("Bombeo"))` % por bombeo y el `r cifra(pct_tipo("Mixto"))` % con un sistema mixto; el `r cifra(pct_tipo("Sin información"))` % restante carece del dato. En Limón bombea el `r cifra(pct_tipo("Bombeo", "Limón"))` %: la llanura del Caribe ofrece pocos desniveles y obliga a captar el agua de pozos. Le siguen Guanacaste (`r cifra(pct_tipo("Bombeo", "Guanacaste"))` %) y Puntarenas (`r cifra(pct_tipo("Bombeo", "Puntarenas"))` %), por la misma razón en sus zonas costeras, mientras que en San José (`r cifra(pct_tipo("Bombeo", "San José"))` %) y Cartago (`r cifra(pct_tipo("Bombeo", "Cartago"))` %) la topografía montañosa y las nacientes favorecen la gravedad. Si se suman los sistemas mixtos, depende al menos en parte de la energía eléctrica el `r cifra(pct_energia("Limón"))` % de las ASADAS de Limón con tipo conocido.
+
+### Completitud del padrón
+
+La @fig-completitud muestra, en cada provincia, el porcentaje de registros sin tipo de sistema, sin teléfono y sin correo electrónico.
+
+```{r}
+#| label: fig-completitud
+#| fig-cap: "Porcentaje de registros sin información en tres campos del padrón, por provincia, en orden según el promedio de los tres campos. Fuente: elaboración propia con datos de ARESEP (2019) e IGN (s. f.)."
+#| fig-alt: "Mapa de calor con las provincias en las filas y tres campos en las columnas; cada celda muestra el porcentaje de registros sin información. Guanacaste tiene los porcentajes más altos en los tres campos."
+#| fig-width: 7.5
+#| fig-height: 4.5
+completitud <- asadas_sf |>
+  st_drop_geometry() |>
+  group_by(provincia) |>
+  summarize(
+    `Tipo de sistema` = 100 * mean(!tiene_tipo),
+    `Teléfono` = 100 * mean(!tiene_telefono),
+    `Correo electrónico` = 100 * mean(!tiene_correo),
+    .groups = "drop"
+  ) |>
+  pivot_longer(-provincia, names_to = "campo", values_to = "porcentaje") |>
+  mutate(campo = factor(campo, levels = c("Tipo de sistema", "Teléfono", "Correo electrónico")))
+
+completitud |>
+  ggplot(aes(x = campo, y = fct_reorder(provincia, porcentaje, .fun = mean), fill = porcentaje)) +
+  geom_tile(color = "white", linewidth = 1) +
+  geom_text(
+    aes(
+      label = paste(cifra(porcentaje), "%"),
+      color = if_else(porcentaje > 60, "white", "black")
+    ),
+    size = 3.6
+  ) +
+  scale_color_identity() +
+  scale_fill_gradient(
+    low = "#fff3ea",
+    high = "#b4421a",
+    labels = scales::label_number(suffix = " %")
+  ) +
+  labs(
+    title = "Registros sin información en el padrón de ASADAS",
+    x = "Campo del registro",
+    y = NULL,
+    fill = "Registros sin\ninformación",
+    caption = "Fuente: ARESEP (2019)"
+  ) +
+  theme_minimal() +
+  theme(panel.grid = element_blank())
+```
+
+```{r}
+#| label: cifras-completitud
+#| include: false
+vacio <- function(nombre_campo, nombre_provincia) {
+  completitud |>
+    filter(campo == nombre_campo, provincia == nombre_provincia) |>
+    pull(porcentaje)
+}
+
+con_todo <- sum(asadas$tiene_tipo & asadas$tiene_telefono & asadas$tiene_correo)
+sin_tipo_total <- sum(!asadas_sf$tiene_tipo)
+sin_tipo_guanacaste <- sum(!asadas_sf$tiene_tipo & asadas_sf$provincia == "Guanacaste")
+coincide_canton <- 100 * mean(asadas_sf$canton == asadas_sf$canton_declarado)
+n_distintos <- sum(asadas_sf$canton != asadas_sf$canton_declarado)
+```
+
+En el país, el `r cifra(100 * mean(!asadas$tiene_telefono))` % de las asociaciones no tiene teléfono registrado y el `r cifra(100 * mean(!asadas$tiene_correo))` % no tiene correo electrónico; solo el `r cifra(100 * con_todo / n_asadas)` % cuenta con los tres campos completos. El tipo de sistema falta en el `r cifra(100 * mean(!asadas$tiene_tipo))` % de los registros, y Guanacaste concentra `r sin_tipo_guanacaste` de esos `r sin_tipo_total` casos: allí falta en el `r cifra(vacio("Tipo de sistema", "Guanacaste"))` % de las asociaciones y el `r cifra(vacio("Teléfono", "Guanacaste"))` % no tiene teléfono. La provincia donde la gestión comunitaria tiene mayor peso es, a la vez, la que presenta más vacíos en el registro.
+
+Las coordenadas revelan una segunda inconsistencia: varios grupos de registros comparten exactamente la misma ubicación (@tbl-repetidos).
+
+```{r}
+#| label: tbl-repetidos
+#| tbl-cap: "Ubicaciones compartidas por más de un registro del padrón. Fuente: elaboración propia con datos de ARESEP (2019) e IGN (s. f.)."
+ubicaciones_repetidas <- asadas_sf |>
+  st_drop_geometry() |>
+  group_by(x, y, provincia, canton, distrito) |>
+  summarize(registros = n(), .groups = "drop") |>
+  filter(registros > 1) |>
+  arrange(desc(registros))
+
+ubicaciones_repetidas |>
+  select(provincia, canton, distrito, registros) |>
+  knitr::kable(
+    col.names = c("Provincia", "Cantón", "Distrito declarado", "Registros en el mismo punto")
+  )
+```
+
+Esas `r en_letras(nrow(ubicaciones_repetidas))` ubicaciones reúnen `r sum(ubicaciones_repetidas$registros)` registros (`r cifra(100 * sum(ubicaciones_repetidas$registros) / n_asadas, 1)` % del padrón), ubicados en un punto por distrito y no en el sitio de su propio acueducto. Además, varios nombres no corresponden al distrito asignado: en Telire de Talamanca figuran las ASADAS de Pital, Veracruz y Boca Tapada, de San Carlos; en San Felipe de Alajuelita, las de La Tigra, Venado y Monterrey, también de San Carlos, y en Chirripó de Turrialba, la del distrito de Horquetas, de Sarapiquí. Se trata de una asignación incorrecta del distrito en un bloque de registros, que sobrestima las cifras de Limón, San José y Cartago y subestima las de Alajuela y Heredia. La unión espacial no la detecta: el cantón de las coordenadas coincide con el declarado en el `r cifra(coincide_canton, 1)` % de los registros, porque el punto y el distrito comparten la misma inconsistencia. Solo `r en_letras(n_distintos)` ASADAS se ubican en otro cantón, todas a menos de 50 m del declarado y con un nombre que respalda las coordenadas.
+
+### Pregunta espacial: dónde tienen mayor peso y dónde bombean
+
+```{r}
+#| label: cifras-mapas
+#| include: false
+dato_canton <- function(nombre_canton, variable) {
+  fila <- filter(st_drop_geometry(cantones_asadas), canton == nombre_canton)
+  fila[[variable]]
+}
+
+tasas_con_asadas <- cantones_asadas$tasa[cantones_asadas$asadas > 0]
+cantones_sin_asadas <- sum(cantones_asadas$asadas == 0)
+```
+
+La @fig-mapa-tasa muestra la tasa de cada cantón. Sus clases crecen aproximadamente al doble porque la distribución es muy asimétrica: la mitad de los cantones con ASADAS tiene menos de `r cifra(median(tasas_con_asadas), 1)` por cada 10 000 habitantes y solo `r en_letras(sum(tasas_con_asadas >= 20))` superan 20. Los cantones sin ASADAS se representan en gris.
+
+```{r}
+#| label: fig-mapa-tasa
+#| fig-cap: "ASADAS por cada 10 000 habitantes en los cantones de Costa Rica, según la ubicación de sus coordenadas. Proyección CRTM05; se omite la isla del Coco. Fuente: elaboración propia con datos de ARESEP (2019), IGN (s. f.) e INEC (2023)."
+#| fig-alt: "Mapa de coropletas de los cantones de Costa Rica en tonos de amarillo a azul oscuro. Los valores más altos están en la península de Nicoya y el interior de Guanacaste y en los cantones montañosos del sur y el oeste de San José; los cantones urbanos del Valle Central aparecen en gris o en los tonos más claros."
+#| fig-height: 7.5
+cantones_asadas |>
+  mutate(tasa = if_else(asadas == 0, NA, tasa)) |>
+  ggplot() +
+  geom_sf(aes(fill = tasa), color = "white", linewidth = 0.2) +
+  geom_sf(data = provincias, fill = NA, color = "grey25", linewidth = 0.5) +
+  scale_fill_fermenter(
+    palette = "YlGnBu",
+    direction = 1,
+    breaks = c(1, 2.5, 5, 10, 20),
+    limits = c(0, 30),
+    na.value = "grey85"
+  ) +
+  extension_continental +
+  labs(
+    title = "ASADAS por cada 10 000 habitantes, por cantón",
+    subtitle = "Según la ubicación de las coordenadas del padrón; en gris, cantones sin ASADAS",
+    fill = "ASADAS por\n10 000 hab.",
+    caption = "Fuente: ARESEP (2019), IGN (s. f.) e INEC (2023). Proyección CRTM05."
+  ) +
+  theme_minimal() +
+  theme(axis.text = element_text(size = 7, color = "grey40"))
+```
+
+Las ASADAS tienen mayor peso en dos núcleos. El primero comprende la península de Nicoya y el interior de Guanacaste: Nandayure (`r cifra(dato_canton("Nandayure", "tasa"), 1)`) registra la tasa más alta del país, y Hojancha (`r cifra(dato_canton("Hojancha", "tasa"), 1)`), Abangares (`r cifra(dato_canton("Abangares", "tasa"), 1)`) y Nicoya (`r cifra(dato_canton("Nicoya", "tasa"), 1)`) se ubican en las clases superiores. El segundo corresponde a la zona montañosa del sur y el oeste de San José: Turrubares (`r cifra(dato_canton("Turrubares", "tasa"), 1)`), León Cortés (`r cifra(dato_canton("León Cortés", "tasa"), 1)`) y Acosta (`r cifra(dato_canton("Acosta", "tasa"), 1)`). Son territorios de población dispersa, donde el acueducto comunal es la forma habitual de abastecimiento. Los `r en_letras(cantones_sin_asadas)` cantones sin ASADAS son ocho cantones urbanos de la Gran Área Metropolitana y Sarapiquí, cuya ausencia se explica en parte por las inconsistencias de asignación ya descritas.
+
+La @fig-mapa-tipo ubica las ASADAS según su tipo de sistema; las de bombeo se dibujan sobre las demás para que no queden ocultas.
+
+```{r}
+#| label: fig-mapa-tipo
+#| fig-cap: "Ubicación de las ASADAS según el tipo de sistema. Proyección CRTM05; se omite la isla del Coco. Fuente: elaboración propia con datos de ARESEP (2019) e IGN (s. f.)."
+#| fig-alt: "Mapa de Costa Rica con los cantones, las provincias y 1 305 puntos de colores según el tipo de sistema. Los puntos naranja de bombeo se concentran en la llanura del Caribe y alrededor del golfo de Nicoya."
+#| fig-height: 7.5
+asadas_sf |>
+  arrange(tipo_sistema == "Bombeo") |>
+  ggplot() +
+  geom_sf(data = cantones, fill = "grey97", color = "grey80", linewidth = 0.2) +
+  geom_sf(data = provincias, fill = NA, color = "grey45", linewidth = 0.4) +
+  geom_sf(aes(color = tipo_sistema, shape = tipo_sistema), size = 1.4, alpha = 0.85) +
+  scale_color_manual(values = colores_tipo) +
+  scale_shape_manual(values = c(16, 17, 15, 4)) +
+  extension_continental +
+  labs(
+    title = "ASADAS según el tipo de sistema",
+    color = "Tipo de sistema",
+    shape = "Tipo de sistema",
+    caption = "Fuente: ARESEP (2019) e IGN (s. f.). Proyección CRTM05."
+  ) +
+  theme_minimal() +
+  theme(axis.text = element_text(size = 7, color = "grey40"))
+```
+
+El bombeo es propio de las tierras bajas. Se concentra en la llanura del Caribe, donde bombea el `r cifra(dato_canton("Pococí", "pct_bombeo"))` % de las ASADAS de Pococí, y en el entorno del golfo de Nicoya, en Orotina (`r cifra(dato_canton("Orotina", "pct_bombeo"))` %), Esparza (`r cifra(dato_canton("Esparza", "pct_bombeo"))` %) y Puntarenas (`r cifra(dato_canton("Puntarenas", "pct_bombeo"))` %). En las zonas montañosas (Los Santos, Turrialba y el valle de El General) predomina la gravedad, porque las nacientes se encuentran por encima de las comunidades. Nandayure reúne ambos patrones: es el cantón con más ASADAS por habitante y `r dato_canton("Nandayure", "bombeo")` de sus `r dato_canton("Nandayure", "asadas")` asociaciones bombean.
+
+## Discusión y conclusiones
+
+Los resultados confirman que la gestión comunitaria del agua es, ante todo, un rasgo del territorio rural, con mayor peso en la península de Nicoya y en la zona montañosa del sur y el oeste de San José. Siete de cada diez asociaciones con tipo conocido operan por gravedad, pero el bombeo predomina en las tierras bajas del Caribe y del golfo de Nicoya. El padrón presenta vacíos concentrados en Guanacaste y un bloque de 77 registros ubicados en un punto por distrito, varios de ellos en un distrito que no les corresponde.
+
+Desde la perspectiva del derecho humano de acceso al agua, estos hallazgos tienen implicaciones concretas. Si, como muestran Madrigal et al. (2011) y Madrigal-Ballestero et al. (2013), el desempeño de las ASADAS depende de su capacidad para cobrar, mantener la infraestructura y rendir cuentas, los cantones donde la población depende más de ellas y donde además se bombea el agua, como Nandayure, son prioritarios para el acompañamiento técnico y financiero. Del mismo modo, completar el registro en Guanacaste y depurar las ubicaciones asignadas por distrito permitiría a las instituciones planificar con mayor precisión.
+
+El análisis tiene limitaciones. El padrón es una fotografía de 2019 y reúne 1 305 de las más de 2 000 ASADAS del país, por lo que las conclusiones se refieren a las asociaciones registradas en ese momento. La población de 2022 no coincide en fecha con el padrón, aunque la diferencia no altera el orden de magnitud de las tasas. La falta del tipo de sistema en Guanacaste impide conocer allí la proporción real de bombeo, y la verificación espacial se realizó solo por cantón, sin información sobre la precisión de las coordenadas.
+
+La aplicación puede mejorar con un filtro por cantón, con la capa de distritos, para señalar los registros de ubicación dudosa, y con datos actualizados del AyA, que la convertirían en una herramienta de seguimiento y no solo de consulta de un registro de 2019.
+
+## Referencias bibliográficas {#referencias}
+
+Allaire, J. J., Teague, C., Scheidegger, C., Xie, Y., Dervieux, C., y Woodhull, G. (2024). *Quarto* (versión 1.6) [software]. <https://doi.org/10.5281/zenodo.5960048>
+
+Asamblea Legislativa de la República de Costa Rica. (2020). *Ley N.° 9849. Adición de un párrafo al artículo 50 y de un transitorio al título XVIII, capítulo único, disposiciones transitorias, de la Constitución Política para reconocer y garantizar el derecho humano de acceso al agua*. La Gaceta N.° 159, 2 de julio de 2020. <https://faolex.fao.org/docs/pdf/cos200064.pdf>
+
+Autoridad Reguladora de los Servicios Públicos, Intendencia de Agua. (2019). *Acueducto comunales (ASADAS)* [conjunto de datos, versión 1.0; licencia CC BY-SA 4.0]. Datos Abiertos ARESEP. <https://aresep.go.cr/datos-abiertos/acueducto-comunales-asadas/>
+
+Chang, W., Cheng, J., Allaire, J. J., Sievert, C., Schloerke, B., Aden-Buie, G., Xie, Y., Allen, J., McPherson, J., Dipert, A., y Borges, B. (s. f.). *shiny: Web application framework for R* [paquete de R]. Recuperado el 1 de diciembre de 2026, de <https://shiny.posit.co/>
+
+Cheng, J., Schloerke, B., Karambelkar, B., Xie, Y., y Aden-Buie, G. (s. f.). *leaflet: Create interactive web maps with the JavaScript Leaflet library* [paquete de R]. Recuperado el 1 de diciembre de 2026, de <https://rstudio.github.io/leaflet/>
+
+Dirección de Agua. (s. f.). *ASADAS*. Ministerio de Ambiente y Energía. Recuperado el 3 de setiembre de 2026, de <https://da.go.cr/asadas/>
+
+Instituto Geográfico Nacional. (s. f.). *Límite cantonal 1:5000 y Límite provincial 1:5000* [capas WFS]. Sistema Nacional de Información Territorial. Recuperado el 16 de noviembre de 2026, de <https://geos.snitcr.go.cr/be/IGN_5_CO/wfs>
+
+Instituto Nacional de Estadística y Censos. (2023). *Resultados de la Estimación de Población y Vivienda 2022* [archivo XLSX]. <https://admin.inec.cr/sites/default/files/2023-11/reResultadosEstimacionPoblacionVivienda2022_3.xlsx>
+
+Madrigal, R., Alpízar, F., y Schlüter, A. (2011). Determinants of performance of community-based drinking water organizations. *World Development, 39*(9), 1663–1675. <https://doi.org/10.1016/j.worlddev.2011.02.011>
+
+Madrigal-Ballestero, R., Alpízar, F., y Schlüter, A. (2013). Public perceptions of the performance of community-based drinking water organizations in Costa Rica. *Water Resources and Rural Development, 1–2*, 43–56. <https://doi.org/10.1016/j.wrr.2013.10.001>
+
+Pebesma, E. (2018). Simple features for R: Standardized support for spatial vector data. *The R Journal, 10*(1), 439–446. <https://doi.org/10.32614/RJ-2018-009>
+
+Poder Ejecutivo de Costa Rica. (2020). *Reglamento de las Asociaciones Administradoras de Sistemas de Acueductos y Alcantarillados Comunales (ASADAS)* [Decreto Ejecutivo N.° 42582-S-MINAE]. <https://www.fao.org/faolex/results/details/en/c/LEX-FAOC208339/>
+
+R Core Team. (2026). *R: A language and environment for statistical computing* (versión 4.6) [software]. R Foundation for Statistical Computing. <https://www.R-project.org/>
+
+Sievert, C. (2020). *Interactive web-based data visualization with R, plotly, and shiny*. Chapman and Hall/CRC. <https://plotly-r.com/>
+
+Sievert, C., Cheng, J., y Aden-Buie, G. (s. f.). *bslib: Custom Bootstrap Sass themes for shiny and rmarkdown* [paquete de R]. Recuperado el 1 de diciembre de 2026, de <https://rstudio.github.io/bslib/>
+
+Vargas Del Valle, M. (2026). *PF-0953 Programación en R: II ciclo 2026* [sitio web del curso]. Universidad de Costa Rica. <https://pf0953-programacionr.github.io/2026-ii/>
+
+Wickham, H., Averick, M., Bryan, J., Chang, W., McGowan, L. D., François, R., Grolemund, G., Hayes, A., Henry, L., Hester, J., Kuhn, M., Pedersen, T. L., Miller, E., Bache, S. M., Müller, K., Ooms, J., Robinson, D., Seidel, D. P., Spinu, V., … Yutani, H. (2019). Welcome to the tidyverse. *Journal of Open Source Software, 4*(43), 1686. <https://doi.org/10.21105/joss.01686>
+
+Xie, Y., Cheng, J., Tan, X., y Aden-Buie, G. (s. f.). *DT: A wrapper of the JavaScript library DataTables* [paquete de R]. Recuperado el 1 de diciembre de 2026, de <https://rstudio.github.io/DT/>
+
+## Declaración de uso de asistentes de inteligencia artificial
+
+Utilicé el asistente de inteligencia artificial Claude (Anthropic) con fines de asistencia y aprendizaje, como en las tareas, para preparar y depurar el código de R de la aplicación y de este documento (preparación de los datos, unión espacial, tablas, gráficos y mapas) y apoyar la redacción.
